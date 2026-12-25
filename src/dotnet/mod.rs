@@ -8,9 +8,11 @@ pub mod bytes;
 pub mod metadata;
 pub mod method_body;
 pub mod module;
+pub mod names;
 pub mod opcode;
 mod opcodes;
 pub mod pe;
+pub mod signature;
 pub mod tables;
 
 use thiserror::Error;
