@@ -1,0 +1,20 @@
+[package]
+name = "tiny-ui-fix-for-ts3"
+version = "2.0.0-alpha.1"
+edition = "2024"
+rust-version = "1.95"
+description = "A UI scaling and fixing mod generator for The Sims 3"
+license = "BSL-1.0"
+repository = "https://github.com/coenraadhuman/tiny-ui-fix-for-ts3"
+publish = false
+
+[dependencies]
+thiserror = "2"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
