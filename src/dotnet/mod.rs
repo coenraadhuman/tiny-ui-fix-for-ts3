@@ -5,6 +5,7 @@
 //! not understood is kept as it was.
 
 pub mod bytes;
+mod macros;
 pub mod metadata;
 pub mod method_body;
 pub mod module;
@@ -13,6 +14,7 @@ pub mod opcode;
 mod opcodes;
 pub mod pe;
 pub mod signature;
+mod stack;
 pub mod tables;
 
 use thiserror::Error;

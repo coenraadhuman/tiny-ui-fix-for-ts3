@@ -128,6 +128,16 @@ impl OpCode {
 			_ => self,
 		}
 	}
+
+	/// The equivalent with a one-byte offset, if this is a branch with a four-byte offset.
+	#[must_use]
+	pub fn to_short_branch(self) -> Self {
+		match self {
+			Self::LEAVE => Self::LEAVE_S,
+			_ if self.info().operand == OperandKind::Branch => Self(self.0 - SHORT_TO_LONG_BRANCH),
+			_ => self,
+		}
+	}
 }
 
 impl fmt::Debug for OpCode {
