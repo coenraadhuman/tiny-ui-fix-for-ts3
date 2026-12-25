@@ -16,7 +16,7 @@ fn missing() -> DotNetError {
 }
 
 impl Metadata {
-	fn row(&self, token: Token) -> Result<&[u32], DotNetError> {
+	pub(super) fn row(&self, token: Token) -> Result<&[u32], DotNetError> {
 		self.tables
 			.table(token.table)
 			.row(token.row)

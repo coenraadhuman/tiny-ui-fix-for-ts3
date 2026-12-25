@@ -2,6 +2,15 @@
 
 ## Changelog
 
+### Version 2.0.0 (unreleased, a rewrite in Rust)
+
+#### User-facing
+
+- The rewrite produces the same patched game code as version 1.5.3 (compared on the Steam version, 1.67.2), except for these fixes:
+	- Style sheets are now actually scaled: the scaled text was never fully written before.
+	- The column widths of 13 tables, such as those of skill journals and the treasure chest dialog, are scaled once. They were scaled up to five times over.
+	- The text next to the icon in relationship columns moves along with the scaled icon. The patch for it existed, but never took effect.
+
 ### Version 1.5.3
 
 #### User-facing

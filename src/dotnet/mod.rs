@@ -4,6 +4,7 @@
 //! Edits only ever append: everything in an assembly keeps its token and address, so whatever is
 //! not understood is kept as it was.
 
+pub mod assemblies;
 pub mod bytes;
 pub mod definitions;
 pub mod integration;
@@ -17,7 +18,7 @@ mod opcodes;
 pub mod pe;
 pub mod references;
 pub mod signature;
-mod stack;
+pub mod stack;
 pub mod tables;
 
 use thiserror::Error;

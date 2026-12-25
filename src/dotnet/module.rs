@@ -78,6 +78,27 @@ impl Module {
 		self.bodies.insert(method.row, body);
 	}
 
+	/// Edits the code of a method while its instructions have their general forms.
+	///
+	/// # Errors
+	/// Fails if the method has no code, or the edit fails or leaves invalid code.
+	pub fn edit_method<T>(
+		&mut self,
+		method: Token,
+		edit: impl FnOnce(&mut Metadata, &mut MethodBody) -> Result<T, DotNetError>,
+	) -> Result<T, DotNetError> {
+		let mut body = self
+			.method_body(method)?
+			.ok_or(DotNetError::Invalid("a method has no code"))?;
+		body.simplify();
+		let result = edit(&mut self.metadata, &mut body)?;
+		body.optimise();
+		// Code which can no longer be reached is not counted, but the game's runtime may still look at it.
+		body.max_stack = body.max_stack.max(body.required_stack(&self.metadata)?);
+		self.set_method_body(method, body);
+		Ok(result)
+	}
+
 	/// Serialises the assembly with its edits, which are put in a section of their own.
 	///
 	/// # Errors

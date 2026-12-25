@@ -64,6 +64,28 @@ fn effect_of(instruction: &Instruction, metadata: &Metadata) -> Result<(u32, u32
 	))
 }
 
+/// How much deeper an instruction leaves the stack, or `None` if that takes more than its operand to know.
+///
+/// The object which `newobj` creates is counted as if it were taken off the stack as well. The
+/// patches were made with an inspection which does so, and thus depend on it.
+///
+/// # Errors
+/// Fails if the instruction calls something which is not a method.
+pub fn depth_change(
+	instruction: &Instruction,
+	metadata: &Metadata,
+) -> Result<Option<i32>, DotNetError> {
+	if matches!(
+		instruction.opcode,
+		OpCode::CALLI | OpCode::RET | OpCode::LEAVE | OpCode::LEAVE_S
+	) {
+		return Ok(None);
+	}
+	let (pops, pushes) = effect_of(instruction, metadata)?;
+	let quirk = i32::from(instruction.opcode == OpCode::NEWOBJ);
+	Ok(Some(pushes as i32 - pops as i32 - quirk))
+}
+
 /// The greatest depth, and the places which are still to be followed.
 struct Walk {
 	positions: HashMap<Label, usize>,

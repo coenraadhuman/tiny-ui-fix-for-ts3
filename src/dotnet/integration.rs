@@ -13,6 +13,7 @@
 //! ```
 
 use super::DotNetError;
+use super::definitions::Definitions;
 use super::metadata::Metadata;
 use super::method_body::{MethodBody, Operand};
 use super::module::Module;
@@ -240,6 +241,27 @@ fn add_float_getter(
 }
 
 impl Module {
+	/// Gets the type through which patched code asks for the scales, which is added if there is none.
+	///
+	/// # Errors
+	/// Fails if the assembly does not use the core library, or would be too large.
+	pub fn integration_type(&mut self, namespace: &str) -> Result<IntegrationType, DotNetError> {
+		let definitions = Definitions::new(&self.metadata)?;
+		let name = format!("{namespace}.{TYPE_NAME}");
+		if let (Some(get_ui_scale), Some(get_cursor_scale), Some(invoke)) = (
+			definitions.find_field(&name, "getUIScale")?,
+			definitions.find_field(&name, "getCursorScale")?,
+			definitions.find_method(&format!("System.Single {name}/FloatGetter::Invoke()"))?,
+		) {
+			return Ok(IntegrationType {
+				get_ui_scale,
+				get_cursor_scale,
+				invoke,
+			});
+		}
+		self.add_integration_type(namespace)
+	}
+
 	/// Adds the type through which patched code asks for the scales.
 	///
 	/// # Errors
@@ -375,7 +397,6 @@ impl Module {
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::dotnet::definitions::Definitions;
 	use crate::dotnet::names::Context;
 
 	/// An assembly of the mod itself, which like the game's uses mscorlib.
@@ -422,6 +443,15 @@ mod tests {
 				assert!(body.required_stack(metadata).unwrap() <= body.max_stack);
 			}
 		}
+	}
+
+	#[test]
+	fn an_assembly_gets_one_integration_type_for_each_namespace() {
+		let mut module = module();
+		let first = module.integration_type("Some.Where").unwrap();
+
+		assert_eq!(module.integration_type("Some.Where").unwrap(), first);
+		assert_ne!(module.integration_type("Else.Where").unwrap(), first);
 	}
 
 	#[test]

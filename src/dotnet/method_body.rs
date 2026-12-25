@@ -5,8 +5,10 @@ use std::collections::HashMap;
 
 use super::DotNetError;
 use super::bytes::{Cursor, pad, size_u32};
+use super::metadata::Metadata;
 use super::opcode::{OpCode, OperandKind};
-use super::tables::Token;
+use super::signature::TypeSignature;
+use super::tables::{TableId, Token};
 
 const FORMAT_MASK: u8 = 3;
 const TINY_FORMAT: u8 = 2;
@@ -336,6 +338,45 @@ impl MethodBody {
 			opcode,
 			operand,
 		}
+	}
+
+	/// Inserts code before the instruction at a position, and returns the position after that code.
+	pub fn insert(
+		&mut self,
+		position: usize,
+		code: impl IntoIterator<Item = (OpCode, Operand)>,
+	) -> usize {
+		let code: Vec<_> = code
+			.into_iter()
+			.map(|(opcode, operand)| self.instruction(opcode, operand))
+			.collect();
+		let end = position + code.len();
+		self.instructions.splice(position..position, code);
+		end
+	}
+
+	/// Adds a local variable, and returns its number.
+	///
+	/// # Errors
+	/// Fails if the present variables are invalid, or there would be too many.
+	pub fn add_local(
+		&mut self,
+		metadata: &mut Metadata,
+		signature: TypeSignature,
+	) -> Result<u16, DotNetError> {
+		let mut locals = match self.locals {
+			Some(locals) => TypeSignature::parse_locals(metadata.blob(metadata.row(locals)?[0])?)?,
+			None => Vec::new(),
+		};
+		let number = u16::try_from(locals.len()).map_err(|_| DotNetError::TooLarge)?;
+		locals.push(signature);
+		let signature = metadata.add_blob(&TypeSignature::locals_to_bytes(&locals)?)?;
+		self.locals = Some(
+			metadata
+				.tables
+				.add_row(TableId::STANDALONE_SIG, &[signature])?,
+		);
+		Ok(number)
 	}
 
 	/// Serialises the body. Short branches whose targets are too far away are lengthened.
