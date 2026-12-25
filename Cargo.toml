@@ -9,7 +9,9 @@ repository = "https://github.com/coenraadhuman/tiny-ui-fix-for-ts3"
 publish = false
 
 [dependencies]
+icu_collator = "2.4.1"
 quick-xml = "0.43.0"
+regex = "1.13.2"
 thiserror = "2"
 
 [lints.rust]
@@ -19,3 +21,6 @@ unsafe_code = "forbid"
 lto = true
 codegen-units = 1
 strip = true
+
+[dev-dependencies]
+tempfile = "3.27.0"

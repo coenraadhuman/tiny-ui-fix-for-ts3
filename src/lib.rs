@@ -4,6 +4,7 @@
 pub mod dbpf;
 pub mod layout;
 pub mod refpack;
+pub mod resource_cfg;
 pub mod resource_key;
 pub mod script_resource;
 pub mod style_sheet;
