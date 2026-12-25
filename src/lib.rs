@@ -3,6 +3,7 @@
 
 pub mod dbpf;
 pub mod dotnet;
+pub mod in_game;
 pub mod layout;
 pub mod refpack;
 pub mod resource_cfg;
