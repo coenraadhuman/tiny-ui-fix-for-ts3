@@ -2,6 +2,7 @@
 //! Generates a UI-scaled package tailored to an installation of The Sims 3.
 
 pub mod dbpf;
+pub mod dotnet;
 pub mod layout;
 pub mod refpack;
 pub mod resource_cfg;

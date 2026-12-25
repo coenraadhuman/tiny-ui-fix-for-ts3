@@ -83,16 +83,18 @@ pub struct ResolvedFiles {
 /// Finds an entry of a directory, regardless of case, as the game expects.
 #[must_use]
 pub fn find_entry(directory: &Path, name: &str) -> Option<PathBuf> {
-	let exact = directory.join(name);
-	if exact.exists() {
-		return Some(exact);
+	let lowercase_name = name.to_lowercase();
+	let mut found = None;
+	for entry in fs::read_dir(directory).ok()?.filter_map(Result::ok) {
+		let entry_name = entry.file_name();
+		if entry_name == name {
+			return Some(entry.path());
+		}
+		if found.is_none() && entry_name.to_string_lossy().to_lowercase() == lowercase_name {
+			found = Some(entry.path());
+		}
 	}
-	let name = name.to_lowercase();
-	fs::read_dir(directory)
-		.ok()?
-		.filter_map(Result::ok)
-		.find(|entry| entry.file_name().to_string_lossy().to_lowercase() == name)
-		.map(|entry| entry.path())
+	found
 }
 
 fn join(prefix: &str, name: &str) -> String {
@@ -569,6 +571,17 @@ mod tests {
 		assert_eq!(resolve_glob("a/./b/../c"), Some(vec!["a", "c"]));
 		assert_eq!(resolve_glob("../../a"), Some(vec!["..", "..", "a"]));
 		assert_eq!(resolve_glob("C:\\a"), None);
+	}
+
+	#[test]
+	fn finds_entries_by_their_real_names() {
+		let directory = tree(&[("Mods/Resource.cfg", "")]);
+
+		let found = find_entry(directory.path(), "mods").unwrap();
+
+		assert_eq!(found.file_name().unwrap(), "Mods");
+		assert_eq!(find_entry(directory.path(), "missing"), None);
+		assert_eq!(find_entry(&directory.path().join("missing"), "x"), None);
 	}
 
 	#[test]
