@@ -166,6 +166,20 @@ impl MethodSignature {
 		})
 	}
 
+	/// Replaces every token, such as to use the signature in another assembly.
+	///
+	/// # Errors
+	/// Fails if the replacement of a token does.
+	pub fn map_tokens<F>(&mut self, replace: &mut F) -> Result<(), DotNetError>
+	where
+		F: FnMut(Token) -> Result<Token, DotNetError>,
+	{
+		self.return_type.map_tokens(replace)?;
+		self.parameters
+			.iter_mut()
+			.try_for_each(|parameter| parameter.map_tokens(replace))
+	}
+
 	/// # Errors
 	/// Fails if a token cannot be used in a signature.
 	pub fn to_bytes(&self) -> Result<Vec<u8>, DotNetError> {
@@ -212,6 +226,45 @@ fn write_list(output: &mut Vec<u8>, types: &[TypeSignature]) -> Result<(), DotNe
 }
 
 impl TypeSignature {
+	/// Replaces every token, such as to use the signature in another assembly.
+	///
+	/// # Errors
+	/// Fails if the replacement of a token does.
+	pub fn map_tokens<F>(&mut self, replace: &mut F) -> Result<(), DotNetError>
+	where
+		F: FnMut(Token) -> Result<Token, DotNetError>,
+	{
+		match self {
+			Self::Primitive(_) | Self::TypeParameter(_) | Self::MethodParameter(_) => Ok(()),
+			Self::Class(token) | Self::ValueType(token) => {
+				*token = replace(*token)?;
+				Ok(())
+			}
+			Self::Pointer(inner)
+			| Self::ByReference(inner)
+			| Self::Pinned(inner)
+			| Self::Vector(inner)
+			| Self::Array { element: inner, .. } => inner.map_tokens(replace),
+			Self::GenericInstance {
+				definition,
+				arguments,
+				..
+			} => {
+				*definition = replace(*definition)?;
+				arguments
+					.iter_mut()
+					.try_for_each(|argument| argument.map_tokens(replace))
+			}
+			Self::FunctionPointer(method) => method.map_tokens(replace),
+			Self::Modified {
+				modifier, inner, ..
+			} => {
+				*modifier = replace(*modifier)?;
+				inner.map_tokens(replace)
+			}
+		}
+	}
+
 	/// Parses a bare type, as used by the type specification table.
 	///
 	/// # Errors
