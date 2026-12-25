@@ -72,12 +72,6 @@ pub fn patch_assemblies(assemblies: &mut Assemblies) -> Result<Vec<String>, DotN
 	Ok(warnings)
 }
 
-fn find_method(module: &Module, name: &str) -> Result<Token, DotNetError> {
-	Definitions::new(&module.metadata)?
-		.find_method(name)?
-		.ok_or(DotNetError::Invalid("the game lacks a method to patch"))
-}
-
 /// Finds where the width of a column divider, which is 0 or 1, is on the stack as a float.
 fn find_column_divider(
 	body: &MethodBody,
@@ -106,10 +100,10 @@ fn find_column_divider(
 
 fn scale_column_dividers(ui: &mut Module) -> Result<(), DotNetError> {
 	let integration = ui.integration_type(UI_NAMESPACE)?;
-	let method = find_method(ui, UPDATE_GRID_SIZE)?;
-	let adds_divider = Definitions::new(&ui.metadata)?
-		.find_field("Sims3.UI.TableContainer", "mbAddColumnDivider")?
-		.ok_or(DotNetError::Invalid("the game lacks a field to patch"))?;
+	let definitions = Definitions::new(&ui.metadata)?;
+	let method = definitions.require_method(UPDATE_GRID_SIZE)?;
+	let adds_divider =
+		definitions.require_field("Sims3.UI.TableContainer", "mbAddColumnDivider")?;
 	ui.edit_method(method, |_, body| {
 		let mut position = 0;
 		while let Some(divider) = find_column_divider(body, position, |field| field == adds_divider)
@@ -130,7 +124,8 @@ fn scale_column_dividers(ui: &mut Module) -> Result<(), DotNetError> {
 /// Dismissing the store's notifications, which are adverts, makes the game unable to go back to live
 /// mode. The cause is unknown, so they are not added at all.
 fn disable_store_notifications(gameplay_systems: &mut Module) -> Result<(), DotNetError> {
-	let method = find_method(gameplay_systems, ADD_STORE_NOTIFICATIONS)?;
+	let method =
+		Definitions::new(&gameplay_systems.metadata)?.require_method(ADD_STORE_NOTIFICATIONS)?;
 	gameplay_systems.edit_method(method, |_, body| {
 		body.insert(0, [(OpCode::RET, Operand::None)]);
 		Ok(())

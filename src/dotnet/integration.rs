@@ -13,49 +13,24 @@
 //! ```
 
 use super::DotNetError;
+use super::building::{
+	BEFORE_FIELD_INIT, CONSTRUCTOR, FIELD_PUBLIC_STATIC, METHOD_HIDE_BY_SIG, SEALED, SINGLE,
+	STATIC_CLASS, STATIC_CONSTRUCTOR, VOID, method_signature,
+};
 use super::definitions::Definitions;
-use super::metadata::Metadata;
 use super::method_body::{MethodBody, Operand};
 use super::module::Module;
 use super::opcode::OpCode;
-use super::signature::{MethodSignature, Primitive, TypeSignature};
-use super::tables::{CUSTOM_ATTRIBUTE_TYPE, HAS_CUSTOM_ATTRIBUTE, TYPE_DEF_OR_REF, TableId, Token};
+use super::signature::TypeSignature;
+use super::tables::{CUSTOM_ATTRIBUTE_TYPE, HAS_CUSTOM_ATTRIBUTE, TableId, Token};
 
-const CORE_LIBRARY: &str = "mscorlib";
 const TYPE_NAME: &str = "TinyUIFixForTS3Integration";
 const EMPTY_ATTRIBUTE: [u8; 4] = [1, 0, 0, 0];
 
-const PUBLIC: u32 = 0x1;
-const NESTED_PUBLIC: u32 = 0x2;
 const NESTED_PRIVATE: u32 = 0x3;
-const ABSTRACT: u32 = 0x80;
-const SEALED: u32 = 0x100;
 const SERIALIZABLE: u32 = 0x2000;
-const BEFORE_FIELD_INIT: u32 = 0x10_0000;
-
-const FIELD_PUBLIC_STATIC: u32 = 0x16;
 const FIELD_INIT_ONLY: u32 = 0x20;
-
 const METHOD_ASSEMBLY: u32 = 0x3;
-const METHOD_PRIVATE: u32 = 0x1;
-const METHOD_PUBLIC: u32 = 0x6;
-const METHOD_STATIC: u32 = 0x10;
-const METHOD_VIRTUAL: u32 = 0x40;
-const METHOD_HIDE_BY_SIG: u32 = 0x80;
-const METHOD_NEW_SLOT: u32 = 0x100;
-const METHOD_SPECIAL_NAME: u32 = 0x800 | 0x1000;
-const CONSTRUCTOR: u32 = METHOD_PUBLIC | METHOD_HIDE_BY_SIG | METHOD_SPECIAL_NAME;
-const STATIC_CONSTRUCTOR: u32 =
-	METHOD_PRIVATE | METHOD_STATIC | METHOD_HIDE_BY_SIG | METHOD_SPECIAL_NAME;
-const DELEGATE_METHOD: u32 = METHOD_PUBLIC | METHOD_VIRTUAL | METHOD_HIDE_BY_SIG | METHOD_NEW_SLOT;
-
-const IMPLEMENTED_IN_IL: u32 = 0;
-const IMPLEMENTED_BY_RUNTIME: u32 = 3;
-
-const VOID: TypeSignature = TypeSignature::Primitive(Primitive::Void);
-const SINGLE: TypeSignature = TypeSignature::Primitive(Primitive::Single);
-const OBJECT: TypeSignature = TypeSignature::Primitive(Primitive::Object);
-const INT_PTR: TypeSignature = TypeSignature::Primitive(Primitive::IntPtr);
 
 /// The parts of the added type which patches use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,180 +39,6 @@ pub struct IntegrationType {
 	pub get_cursor_scale: Token,
 	/// The method which calls the function in either of the fields.
 	pub invoke: Token,
-}
-
-fn next_row(metadata: &Metadata, table: TableId) -> u32 {
-	metadata.tables.table(table).len() as u32 + 1
-}
-
-fn add_type(
-	metadata: &mut Metadata,
-	flags: u32,
-	namespace: &str,
-	name: &str,
-	base: Token,
-) -> Result<Token, DotNetError> {
-	let row = [
-		flags,
-		metadata.add_string(name)?,
-		metadata.add_string(namespace)?,
-		TYPE_DEF_OR_REF.encode(base)?,
-		next_row(metadata, TableId::FIELD),
-		next_row(metadata, TableId::METHOD_DEF),
-	];
-	metadata.tables.add_row(TableId::TYPE_DEF, &row)
-}
-
-fn add_nested_type(
-	metadata: &mut Metadata,
-	enclosing: Token,
-	flags: u32,
-	name: &str,
-	base: Token,
-) -> Result<Token, DotNetError> {
-	let nested = add_type(metadata, flags, "", name, base)?;
-	metadata
-		.tables
-		.add_row(TableId::NESTED_CLASS, &[nested.row, enclosing.row])?;
-	Ok(nested)
-}
-
-fn add_field(
-	metadata: &mut Metadata,
-	flags: u32,
-	name: &str,
-	class: Token,
-) -> Result<Token, DotNetError> {
-	let signature = TypeSignature::Class(class).to_field_bytes()?;
-	let row = [
-		flags,
-		metadata.add_string(name)?,
-		metadata.add_blob(&signature)?,
-	];
-	metadata.tables.add_row(TableId::FIELD, &row)
-}
-
-fn signature_of(
-	is_static: bool,
-	return_type: TypeSignature,
-	parameters: Vec<TypeSignature>,
-) -> Result<Vec<u8>, DotNetError> {
-	MethodSignature {
-		flags: if is_static {
-			0
-		} else {
-			MethodSignature::HAS_THIS
-		},
-		generic_parameter_count: 0,
-		return_type,
-		parameters,
-		sentinel: None,
-	}
-	.to_bytes()
-}
-
-/// Adds a method to the type which was added last.
-fn add_method(
-	metadata: &mut Metadata,
-	flags: u32,
-	implementation: u32,
-	name: &str,
-	return_type: TypeSignature,
-	parameters: &[(TypeSignature, &str)],
-) -> Result<Token, DotNetError> {
-	let signature = signature_of(
-		flags & METHOD_STATIC != 0,
-		return_type,
-		parameters.iter().map(|(kind, _)| kind.clone()).collect(),
-	)?;
-	let row = [
-		0,
-		implementation,
-		flags,
-		metadata.add_string(name)?,
-		metadata.add_blob(&signature)?,
-		next_row(metadata, TableId::PARAM),
-	];
-	for (sequence, (_, name)) in (1..).zip(parameters) {
-		let name = metadata.add_string(name)?;
-		metadata
-			.tables
-			.add_row(TableId::PARAM, &[0, sequence, name])?;
-	}
-	metadata.tables.add_row(TableId::METHOD_DEF, &row)
-}
-
-fn assemble(metadata: &Metadata, code: &[(OpCode, Operand)]) -> Result<MethodBody, DotNetError> {
-	let mut body = MethodBody::new(0);
-	for (opcode, operand) in code {
-		let instruction = body.instruction(*opcode, operand.clone());
-		body.instructions.push(instruction);
-	}
-	body.max_stack = body.required_stack(metadata)?;
-	Ok(body)
-}
-
-struct Delegate {
-	class: Token,
-	constructor: Token,
-	invoke: Token,
-}
-
-fn add_float_getter(
-	metadata: &mut Metadata,
-	enclosing: Token,
-	core_library: Token,
-) -> Result<Delegate, DotNetError> {
-	let base = metadata.reference_type(core_library, "System", "MulticastDelegate")?;
-	let callback = metadata.reference_type(core_library, "System", "AsyncCallback")?;
-	let result = metadata.reference_type(core_library, "System", "IAsyncResult")?;
-	let class = add_nested_type(
-		metadata,
-		enclosing,
-		NESTED_PUBLIC | SEALED,
-		"FloatGetter",
-		base,
-	)?;
-	let constructor = add_method(
-		metadata,
-		CONSTRUCTOR,
-		IMPLEMENTED_BY_RUNTIME,
-		".ctor",
-		VOID,
-		&[(OBJECT, "object"), (INT_PTR, "method")],
-	)?;
-	let invoke = add_method(
-		metadata,
-		DELEGATE_METHOD,
-		IMPLEMENTED_BY_RUNTIME,
-		"Invoke",
-		SINGLE,
-		&[],
-	)?;
-	add_method(
-		metadata,
-		DELEGATE_METHOD,
-		IMPLEMENTED_BY_RUNTIME,
-		"BeginInvoke",
-		TypeSignature::Class(result),
-		&[
-			(TypeSignature::Class(callback), "callback"),
-			(OBJECT, "object"),
-		],
-	)?;
-	add_method(
-		metadata,
-		DELEGATE_METHOD,
-		IMPLEMENTED_BY_RUNTIME,
-		"EndInvoke",
-		SINGLE,
-		&[(TypeSignature::Class(result), "result")],
-	)?;
-	Ok(Delegate {
-		class,
-		constructor,
-		invoke,
-	})
 }
 
 impl Module {
@@ -271,14 +72,9 @@ impl Module {
 		namespace: &str,
 	) -> Result<IntegrationType, DotNetError> {
 		let metadata = &mut self.metadata;
-		let core_library =
-			metadata
-				.find_assembly_reference(CORE_LIBRARY)?
-				.ok_or(DotNetError::Unsupported(
-					"the assembly does not use mscorlib",
-				))?;
+		let core_library = metadata.core_library()?;
 		let object = metadata.reference_type(core_library, "System", "Object")?;
-		let default_constructor = signature_of(false, VOID, Vec::new())?;
+		let default_constructor = method_signature(false, VOID, Vec::new())?;
 		let object_constructor =
 			metadata.reference_member(object, ".ctor", &default_constructor)?;
 		let attribute = metadata.reference_type(
@@ -289,36 +85,19 @@ impl Module {
 		let attribute_constructor =
 			metadata.reference_member(attribute, ".ctor", &default_constructor)?;
 
-		let class = add_type(
-			metadata,
-			PUBLIC | ABSTRACT | SEALED | BEFORE_FIELD_INIT,
-			namespace,
-			TYPE_NAME,
-			object,
-		)?;
+		let class = metadata.add_type(STATIC_CLASS, namespace, TYPE_NAME, object)?;
 		// Members are stored in the order of their types, so these fields come before the type of their values.
-		let getter_class = Token::new(TableId::TYPE_DEF, class.row + 1);
-		let get_ui_scale = add_field(metadata, FIELD_PUBLIC_STATIC, "getUIScale", getter_class)?;
-		let get_cursor_scale = add_field(
-			metadata,
-			FIELD_PUBLIC_STATIC,
-			"getCursorScale",
-			getter_class,
-		)?;
-		let initialiser = add_method(
-			metadata,
-			STATIC_CONSTRUCTOR,
-			IMPLEMENTED_IN_IL,
-			".cctor",
-			VOID,
-			&[],
-		)?;
+		let getter_class = metadata.future_type(0);
+		let getter_type = TypeSignature::Class(getter_class);
+		let get_ui_scale = metadata.add_field(FIELD_PUBLIC_STATIC, "getUIScale", &getter_type)?;
+		let get_cursor_scale =
+			metadata.add_field(FIELD_PUBLIC_STATIC, "getCursorScale", &getter_type)?;
+		let initialiser = metadata.add_method(STATIC_CONSTRUCTOR, ".cctor", VOID, &[])?;
 
-		let getter = add_float_getter(metadata, class, core_library)?;
+		let getter = metadata.add_delegate(class, "FloatGetter", &SINGLE, &[])?;
 		debug_assert_eq!(getter.class, getter_class);
 
-		let closure = add_nested_type(
-			metadata,
+		let closure = metadata.add_nested_type(
 			class,
 			NESTED_PRIVATE | SEALED | SERIALIZABLE | BEFORE_FIELD_INIT,
 			"<>c",
@@ -332,15 +111,13 @@ impl Module {
 		metadata
 			.tables
 			.add_row(TableId::CUSTOM_ATTRIBUTE, &attribute_row)?;
-		let instance = add_field(
-			metadata,
+		let instance = metadata.add_field(
 			FIELD_PUBLIC_STATIC | FIELD_INIT_ONLY,
 			"<>9",
-			closure,
+			&TypeSignature::Class(closure),
 		)?;
-		let mut closure_method = |flags, name, return_type| {
-			add_method(metadata, flags, IMPLEMENTED_IN_IL, name, return_type, &[])
-		};
+		let mut closure_method =
+			|flags, name, return_type| metadata.add_method(flags, name, return_type, &[]);
 		let constructor = closure_method(CONSTRUCTOR, ".ctor", VOID)?;
 		let closure_initialiser = closure_method(STATIC_CONSTRUCTOR, ".cctor", VOID)?;
 		let default_flags = METHOD_ASSEMBLY | METHOD_HIDE_BY_SIG;
@@ -383,7 +160,7 @@ impl Module {
 			(default_ui_scale, &one),
 			(default_cursor_scale, &one),
 		] {
-			let body = assemble(&self.metadata, code)?;
+			let body = MethodBody::from_code(&self.metadata, code.iter().cloned())?;
 			self.set_method_body(method, body);
 		}
 		Ok(IntegrationType {

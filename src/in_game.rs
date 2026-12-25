@@ -6,7 +6,6 @@ use crate::dotnet::definitions::Definitions;
 use crate::dotnet::method_body::{MethodBody, Operand};
 use crate::dotnet::module::Module;
 use crate::dotnet::opcode::OpCode;
-use crate::dotnet::tables::Token;
 
 const ASSEMBLY: &[u8] = include_bytes!("../assets/TinyUIFixForTS3.dll");
 
@@ -29,14 +28,8 @@ pub struct Settings {
 	pub checks_for_mismatched_mods: bool,
 }
 
-fn find(module: &Module, name: &str) -> Result<Token, DotNetError> {
-	Definitions::new(&module.metadata)?
-		.find_method(name)?
-		.ok_or(DotNetError::Invalid("the mod's assembly lacks a method"))
-}
-
 fn set_constant(module: &mut Module, method: &str, value: f32) -> Result<(), DotNetError> {
-	let method = find(module, method)?;
+	let method = Definitions::new(&module.metadata)?.require_method(method)?;
 	let mut body = module
 		.method_body(method)?
 		.ok_or(DotNetError::Invalid("a method has no code"))?;
@@ -59,7 +52,7 @@ pub fn assembly_for(settings: Settings) -> Result<Vec<u8>, DotNetError> {
 	set_constant(&mut module, GET_CURSOR_SCALE, settings.cursor_scale)?;
 	if !settings.checks_for_mismatched_mods {
 		for name in MISMATCH_CHECKS {
-			let method = find(&module, name)?;
+			let method = Definitions::new(&module.metadata)?.require_method(name)?;
 			let mut body = MethodBody::new(0);
 			let ret = body.instruction(OpCode::RET, Operand::None);
 			body.instructions.push(ret);
@@ -84,7 +77,12 @@ mod tests {
 
 	fn body(module: &Module, name: &str) -> MethodBody {
 		module
-			.method_body(find(module, name).unwrap())
+			.method_body(
+				Definitions::new(&module.metadata)
+					.unwrap()
+					.require_method(name)
+					.unwrap(),
+			)
 			.unwrap()
 			.unwrap()
 	}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSL-1.0
 //! The sets of patches which a player can choose from.
 
+pub mod nucleus;
 pub mod vanilla_core;
 
 use crate::patching::scaling::{Patch, Scale};

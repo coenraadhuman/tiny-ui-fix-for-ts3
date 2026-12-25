@@ -119,6 +119,24 @@ impl<'a> Definitions<'a> {
 		Ok(None)
 	}
 
+	/// Finds a method which an assembly cannot be patched without.
+	///
+	/// # Errors
+	/// Fails if there is no such method, or the metadata is malformed.
+	pub fn require_method(&self, full_name: &str) -> Result<Token, DotNetError> {
+		self.find_method(full_name)?
+			.ok_or(DotNetError::Invalid("a method to patch is missing"))
+	}
+
+	/// Finds a field which an assembly cannot be patched without.
+	///
+	/// # Errors
+	/// Fails if there is no such field, or the metadata is malformed.
+	pub fn require_field(&self, type_name: &str, name: &str) -> Result<Token, DotNetError> {
+		self.find_field(type_name, name)?
+			.ok_or(DotNetError::Invalid("a field to patch is missing"))
+	}
+
 	fn type_row(&self, definition: Token) -> Result<&'a [u32], DotNetError> {
 		self.metadata
 			.tables

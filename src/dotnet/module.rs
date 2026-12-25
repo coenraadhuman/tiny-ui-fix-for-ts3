@@ -99,6 +99,24 @@ impl Module {
 		Ok(result)
 	}
 
+	/// Sets the code of a method which was added.
+	///
+	/// # Errors
+	/// Fails if making the code does, or it is invalid.
+	pub fn define_method(
+		&mut self,
+		method: Token,
+		write: impl FnOnce(&mut Metadata, &mut MethodBody) -> Result<(), DotNetError>,
+	) -> Result<(), DotNetError> {
+		let mut body = MethodBody::new(0);
+		write(&mut self.metadata, &mut body)?;
+		body.optimise();
+		body.init_locals = body.locals.is_some();
+		body.max_stack = body.required_stack(&self.metadata)?;
+		self.set_method_body(method, body);
+		Ok(())
+	}
+
 	/// Serialises the assembly with its edits, which are put in a section of their own.
 	///
 	/// # Errors

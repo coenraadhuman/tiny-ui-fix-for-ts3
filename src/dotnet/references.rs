@@ -23,6 +23,22 @@ impl Metadata {
 			.ok_or_else(missing)
 	}
 
+	/// The name of a method, without its type and parameters.
+	///
+	/// # Errors
+	/// Fails if there is no such method.
+	pub fn method_name(&self, method: Token) -> Result<&str, DotNetError> {
+		let row = self.row(method)?;
+		match method.table {
+			TableId::METHOD_DEF => self.string(row[3]),
+			TableId::MEMBER_REF => self.string(row[1]),
+			TableId::METHOD_SPEC => {
+				self.method_name(METHOD_DEF_OR_REF.decode(row[0])?.ok_or_else(missing)?)
+			}
+			_ => Err(missing()),
+		}
+	}
+
 	/// Finds the first row for which a test holds.
 	fn find_row(
 		&self,

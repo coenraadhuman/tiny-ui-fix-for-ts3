@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::dotnet::DotNetError;
 use crate::dotnet::assemblies::{Assemblies, Defined, Resolver};
+use crate::dotnet::building::{Code, plain};
 use crate::dotnet::metadata::Metadata;
 use crate::dotnet::method_body::{MethodBody, Operand};
 use crate::dotnet::opcode::{Flow, OpCode};
@@ -12,8 +13,6 @@ use crate::dotnet::signature::{Primitive, TypeSignature};
 use crate::dotnet::stack::depth_change;
 use crate::dotnet::tables::Token;
 use crate::resource_key::ResourceKey;
-
-type Code = Vec<(OpCode, Operand)>;
 
 /// Something to scale wherever a method loads it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -152,10 +151,6 @@ pub fn apply(
 struct Scaler {
 	get_scale: Token,
 	invoke: Token,
-}
-
-fn plain(opcode: OpCode) -> (OpCode, Operand) {
-	(opcode, Operand::None)
 }
 
 impl Scaler {

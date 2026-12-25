@@ -10,6 +10,8 @@
 	- Style sheets are now actually scaled: the scaled text was never fully written before.
 	- The column widths of 13 tables, such as those of skill journals and the treasure chest dialog, are scaled once. They were scaled up to five times over.
 	- The text next to the icon in relationship columns moves along with the scaled icon. The patch for it existed, but never took effect.
+	- Scrollbars and sliders whose control and parent have the same IDs in several mods' layouts are all positioned correctly. Only the last one was before.
+	- A mod which stops listening to the events of a window while those are being reported can no longer cause an error in the game's UI.
 
 ### Version 1.5.3
 

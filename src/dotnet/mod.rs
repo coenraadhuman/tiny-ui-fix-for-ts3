@@ -5,6 +5,7 @@
 //! not understood is kept as it was.
 
 pub mod assemblies;
+pub mod building;
 pub mod bytes;
 pub mod definitions;
 pub mod integration;
