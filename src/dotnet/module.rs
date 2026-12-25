@@ -73,6 +73,12 @@ impl Module {
 		MethodBody::parse(bytes).map(|(body, _)| Some(body))
 	}
 
+	/// Whether the code of any method was changed or added.
+	#[must_use]
+	pub fn is_edited(&self) -> bool {
+		!self.bodies.is_empty()
+	}
+
 	/// Replaces the body of a method.
 	pub fn set_method_body(&mut self, method: Token, body: MethodBody) {
 		self.bodies.insert(method.row, body);

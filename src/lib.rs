@@ -3,8 +3,12 @@
 
 pub mod dbpf;
 pub mod dotnet;
+pub mod generate;
 pub mod in_game;
+pub mod install;
 pub mod layout;
+pub mod load_order;
+pub mod mods_folder;
 pub mod patching;
 pub mod patchsets;
 pub mod refpack;

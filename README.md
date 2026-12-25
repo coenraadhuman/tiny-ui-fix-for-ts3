@@ -3,6 +3,25 @@
 Tiny UI Fix is a UI scaling and fixing mod for The Sims 3.
 It is distributed as a script that can generate a mod which scales the UI of The Sims 3 by an arbitrary multiplier.
 
+## The rewrite in Rust (in development)
+
+Version 2 is a rewrite which needs neither PowerShell nor .NET, and runs on Linux, Windows and macOS. \
+It can already generate and install the package, but has not been tried in the game yet, and does not have the configurator, mouse cursor scaling, support for CC Magic, or the patchsets for Slider Enhancements, NRaas' mods and Smooth Patch yet.
+
+With [Rust](https://rustup.rs) installed, it can be built and used like this:
+
+```sh
+cargo build --release
+target/release/tiny-ui-fix-for-ts3 find
+target/release/tiny-ui-fix-for-ts3 generate --ui-scale 1.5
+target/release/tiny-ui-fix-for-ts3 uninstall
+```
+
+If the game is not found by itself, such as when Steam runs in a container, give its folder with `--game`. \
+Use `--output some.package` to only write the package to a file, without changing any mods.
+
+One of the tests needs the game, and only reads from it: `SIMS_3_FOLDER="/path/to/The Sims 3" cargo test -- --ignored`
+
 ## Installation
 
 Tiny UI Fix for TS3 is a PowerShell script, but it is also distributed as a Batch file and Shell script for easy usage on Windows and macOS respectively.

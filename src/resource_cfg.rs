@@ -97,6 +97,15 @@ pub fn find_entry(directory: &Path, name: &str) -> Option<PathBuf> {
 	found
 }
 
+/// Finds a path below a directory, delimited by `/`, regardless of case.
+#[must_use]
+pub fn find_path(directory: &Path, path: &str) -> Option<PathBuf> {
+	path.split('/')
+		.try_fold(directory.to_owned(), |directory, name| {
+			find_entry(&directory, name)
+		})
+}
+
 fn join(prefix: &str, name: &str) -> String {
 	if prefix.is_empty() {
 		name.to_owned()
@@ -186,10 +195,14 @@ fn children_of(directory: &Path) -> io::Result<Vec<Child>> {
 	Ok(children)
 }
 
-struct PackedFile {
-	glob: String,
-	depth: usize,
-	level: i32,
+/// A `PackedFile` directive.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackedFile {
+	/// Relative to the base directory.
+	pub glob: String,
+	/// How many directories deep the `Resource.cfg` file with the directive is.
+	pub depth: usize,
+	pub level: i32,
 }
 
 struct Gatherer<'a> {
@@ -372,18 +385,7 @@ impl FileLister<'_> {
 	}
 }
 
-/// Resolves the files loaded because of the directives of the `Resource.cfg` in `base`.
-///
-/// Files with a name in `ignored_names` are left out.
-///
-/// # Errors
-/// Fails if a directory or `Resource.cfg` file cannot be read.
-pub fn resolve(
-	directives: &[Directive],
-	base: &Path,
-	ignored_names: &[&str],
-	is_mod: bool,
-) -> io::Result<ResolvedFiles> {
+fn gather<'a>(directives: &[Directive], base: &'a Path) -> io::Result<Gatherer<'a>> {
 	let mut gatherer = Gatherer {
 		base,
 		level: 0,
@@ -399,7 +401,30 @@ pub fn resolve(
 			depth: 0,
 		},
 	)?;
+	Ok(gatherer)
+}
 
+/// Gets the `PackedFile` directives of the `Resource.cfg` in `base`, and those it leads to.
+///
+/// # Errors
+/// Fails if a directory or `Resource.cfg` file cannot be read.
+pub fn packed_files(directives: &[Directive], base: &Path) -> io::Result<Vec<PackedFile>> {
+	Ok(gather(directives, base)?.packed_files)
+}
+
+/// Resolves the files loaded because of the directives of the `Resource.cfg` in `base`.
+///
+/// Files with a name in `ignored_names` are left out.
+///
+/// # Errors
+/// Fails if a directory or `Resource.cfg` file cannot be read.
+pub fn resolve(
+	directives: &[Directive],
+	base: &Path,
+	ignored_names: &[&str],
+	is_mod: bool,
+) -> io::Result<ResolvedFiles> {
+	let gatherer = gather(directives, base)?;
 	let packed_files = sort_by_precedence(gatherer.packed_files);
 	let globs: Vec<_> = packed_files
 		.iter()
@@ -498,6 +523,42 @@ mod tests {
 				Directive::PackedFile("a b/*.package".into()),
 				Directive::StopScan,
 				Directive::Priority(None),
+			]
+		);
+	}
+
+	#[test]
+	fn finds_paths_regardless_of_case() {
+		let directory = tree(&[("GameData/shared/Resource.cfg", "")]);
+		let base = directory.path();
+
+		assert_eq!(
+			find_path(base, "gamedata/Shared"),
+			Some(base.join("GameData/shared"))
+		);
+		assert_eq!(find_path(base, "GameData/Missing"), None);
+	}
+
+	#[test]
+	fn lists_the_packed_file_directives_of_every_config() {
+		let directory = tree(&[("Sub/Resource.cfg", "Priority 7\nPackedFile *.package")]);
+		let directives = parse_directives("Priority 5\nPackedFile a.package\nDirectoryFiles Sub/x");
+
+		let packed_files = packed_files(&directives, directory.path()).unwrap();
+
+		assert_eq!(
+			packed_files,
+			[
+				PackedFile {
+					glob: "a.package".into(),
+					depth: 0,
+					level: 5
+				},
+				PackedFile {
+					glob: "Sub/*.package".into(),
+					depth: 1,
+					level: 7
+				},
 			]
 		);
 	}
