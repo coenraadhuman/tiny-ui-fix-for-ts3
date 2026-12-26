@@ -50,6 +50,9 @@ struct GenerateOptions {
 	/// How much larger to make text, which is the same as the rest by default
 	#[arg(long, value_name = "FACTOR", value_parser = scale)]
 	text_scale: Option<f32>,
+	/// Let sliders be changed with the keyboard, and by typing a value after a right-click
+	#[arg(long)]
+	slider_enhancements: bool,
 	/// Do not warn in the game when the installed mods have changed
 	#[arg(long)]
 	no_mod_check: bool,
@@ -155,6 +158,7 @@ fn generate_package(options: GenerateOptions) -> Result<()> {
 		ui_scale: options.ui_scale,
 		cursor_scale: 1.0,
 		checks_for_mismatched_mods: !options.no_mod_check,
+		enhances_sliders: options.slider_enhancements,
 	};
 	let text_scale = options.text_scale.unwrap_or(options.ui_scale);
 	let generated = generate(&order, settings, text_scale)?;

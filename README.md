@@ -6,7 +6,7 @@ It is distributed as a script that can generate a mod which scales the UI of The
 ## The rewrite in Rust (in development)
 
 Version 2 is a rewrite which needs neither PowerShell nor .NET, and runs on Linux, Windows and macOS. \
-It can already generate and install the package, but has not been tried in the game yet, and does not have the configurator, mouse cursor scaling, support for CC Magic, or the patchsets for Slider Enhancements, NRaas' mods and Smooth Patch yet.
+It can already generate and install the package, but has not been tried in the game yet, and does not have the configurator, mouse cursor scaling, or support for CC Magic yet.
 
 With [Rust](https://rustup.rs) installed, it can be built and used like this:
 
@@ -18,6 +18,7 @@ target/release/tiny-ui-fix-for-ts3 uninstall
 ```
 
 If the game is not found by itself, such as when Steam runs in a container, give its folder with `--game`. \
+Add `--slider-enhancements` for the ["Slider Enhancements" patchset](Changelog.md#slider-enhancements-patchset). NRaas' mods and Smooth Patch are recognised and patched by themselves. \
 Use `--output some.package` to only write the package to a file, without changing any mods.
 
 One of the tests needs the game, and only reads from it: `SIMS_3_FOLDER="/path/to/The Sims 3" cargo test -- --ignored`

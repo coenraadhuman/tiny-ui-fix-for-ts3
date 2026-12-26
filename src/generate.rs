@@ -15,6 +15,7 @@ use crate::dotnet::module::Module;
 use crate::in_game::Settings;
 use crate::layout::{LayoutError, LocatedWinProc, scale_layout};
 use crate::load_order::{LoadOrder, Package, SCRIPTS_PACKAGE};
+use crate::patchsets::mods;
 use crate::patchsets::nucleus::{self, FingerprintedMod, NucleusError};
 use crate::patchsets::vanilla_core;
 use crate::resource_key::ResourceKey;
@@ -107,6 +108,9 @@ pub fn generate(
 	generated
 		.warnings
 		.extend(vanilla_core::patch_assemblies(&mut assemblies)?);
+	generated
+		.warnings
+		.extend(mods::patch_assemblies(&mut assemblies));
 	for assembly in assemblies.as_slice() {
 		if assembly.module.is_edited() {
 			let resource = ScriptResource {
@@ -288,6 +292,7 @@ mod tests {
 		ui_scale: 2.0,
 		cursor_scale: 1.0,
 		checks_for_mismatched_mods: true,
+		enhances_sliders: false,
 	};
 
 	fn package(resources: &[(ResourceKey, &[u8])]) -> Vec<u8> {

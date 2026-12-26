@@ -13,6 +13,7 @@
 	- Scrollbars and sliders whose control and parent have the same IDs in several mods' layouts are all positioned correctly. Only the last one was before.
 	- A mod which stops listening to the events of a window while those are being reported can no longer cause an error in the game's UI.
 - The game is found on Linux, with Steam, Proton, Bottles, Heroic and other Wine prefixes. Before, its folders had to be typed in.
+- NRaas' mods and LazyDuchess's Smooth Patch are recognised by their contents and patched by themselves, so there are no patchsets to enable for them.
 - Generating the package takes seconds, and the package is only put among the mods once it is complete.
 - A copy of the generated package with another name is skipped with a warning, instead of being scaled again.
 

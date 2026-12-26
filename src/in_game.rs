@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: BSL-1.0
 //! The mod's own assemblies, which run inside the game.
 
+mod sliders;
+
+pub use sliders::TRIGGERS as SLIDER_TRIGGERS_FILE;
+
 use crate::dotnet::DotNetError;
 use crate::dotnet::definitions::Definitions;
 use crate::dotnet::method_body::{MethodBody, Operand};
@@ -26,6 +30,8 @@ pub struct Settings {
 	pub cursor_scale: f32,
 	/// Whether to warn in the game when the installed mods are not those which were patched.
 	pub checks_for_mismatched_mods: bool,
+	/// Whether sliders also react to the right mouse button and the keyboard.
+	pub enhances_sliders: bool,
 }
 
 fn set_constant(module: &mut Module, method: &str, value: f32) -> Result<(), DotNetError> {
@@ -59,6 +65,9 @@ pub fn assembly_for(settings: Settings) -> Result<Vec<u8>, DotNetError> {
 			module.set_method_body(method, body);
 		}
 	}
+	if settings.enhances_sliders {
+		sliders::enhance(&mut module)?;
+	}
 	module.write()
 }
 
@@ -71,6 +80,7 @@ mod tests {
 			ui_scale: 1.75,
 			cursor_scale: 2.5,
 			checks_for_mismatched_mods,
+			enhances_sliders: false,
 		};
 		Module::read(assembly_for(settings).unwrap()).unwrap()
 	}

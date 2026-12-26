@@ -12,12 +12,12 @@ use thiserror::Error;
 
 use crate::dotnet::DotNetError;
 use crate::dotnet::assemblies::Assemblies;
-use crate::in_game::{CORE_BRIDGE, Settings, assembly_for};
+use crate::in_game::{CORE_BRIDGE, SLIDER_TRIGGERS_FILE, Settings, assembly_for};
 use crate::layout::{LayoutError, LocatedWinProc, scale_layout};
 use crate::resource_key::ResourceKey;
 use crate::resource_keys::{
 	HORIZONTAL_SCROLLBAR, HORIZONTAL_SLIDER, MOD_FINGERPRINTS, OWN_ASSEMBLY, OWN_CORE_BRIDGE,
-	OWN_TUNING, UI, VERTICAL_SCROLLBAR, VERTICAL_SLIDER,
+	OWN_TUNING, SLIDER_TRIGGERS, UI, VERTICAL_SCROLLBAR, VERTICAL_SLIDER,
 };
 use crate::script_resource::{ScriptMetadata, ScriptResource, ScriptResourceError};
 use crate::xml::{Document, XmlError};
@@ -92,6 +92,9 @@ pub fn own_resources(
 	own_keys.push(MOD_FINGERPRINTS);
 	let fingerprints = fingerprints::serialise(&own_keys, mods).ok_or(NucleusError::TooManyMods)?;
 	resources.push((MOD_FINGERPRINTS, fingerprints));
+	if settings.enhances_sliders {
+		resources.push((SLIDER_TRIGGERS, SLIDER_TRIGGERS_FILE.to_vec()));
+	}
 	Ok(resources)
 }
 
@@ -132,6 +135,7 @@ mod tests {
 		ui_scale: 2.0,
 		cursor_scale: 1.0,
 		checks_for_mismatched_mods: true,
+		enhances_sliders: false,
 	};
 
 	#[test]
@@ -166,6 +170,21 @@ mod tests {
 		for ((_, original), (_, scaled)) in LAYOUTS.iter().zip(&resources[3..7]) {
 			let original = Document::parse(original).unwrap();
 			assert_ne!(Document::parse(scaled).unwrap().to_xml(), original.to_xml());
+		}
+	}
+
+	#[test]
+	fn the_keys_for_sliders_are_only_added_with_the_enhancements() {
+		for enhances_sliders in [false, true] {
+			let settings = Settings {
+				enhances_sliders,
+				..SETTINGS
+			};
+
+			let resources = own_resources(settings, &ScriptMetadata::default(), &[]).unwrap();
+
+			let triggers = resources.iter().find(|(key, _)| *key == SLIDER_TRIGGERS);
+			assert_eq!(triggers.is_some(), enhances_sliders);
 		}
 	}
 

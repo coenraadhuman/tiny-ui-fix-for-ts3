@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSL-1.0
-//! The sets of patches which a player can choose from.
+//! The sets of patches which are applied to the game and to mods.
 
+pub mod mods;
 pub mod nucleus;
 pub mod vanilla_core;
 

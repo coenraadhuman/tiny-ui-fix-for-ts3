@@ -11,6 +11,8 @@ pub const CSS: u32 = 0x025C_90A6;
 pub const XML: u32 = 0x0333_406C;
 /// The type of PNG images.
 pub const PNG: u32 = 0x2F7D_0004;
+/// The type of files which assign keys to actions.
+pub const TRIG: u32 = 0xF0FF_5598;
 /// The type of assemblies.
 pub const S3SA: u32 = 0x073F_AA07;
 
@@ -40,3 +42,4 @@ pub const HORIZONTAL_SCROLLBAR: ResourceKey =
 pub const VERTICAL_SLIDER: ResourceKey = ResourceKey::new(LAYO, OWN_GROUP, 0x92E4_874F_8B9F_3D39);
 pub const HORIZONTAL_SLIDER: ResourceKey = ResourceKey::new(LAYO, OWN_GROUP, 0xB307_3809_3ABB_4EAB);
 pub const MOD_FINGERPRINTS: ResourceKey = ResourceKey::new(0, OWN_GROUP, 0x746F_FAA2_5210_5165);
+pub const SLIDER_TRIGGERS: ResourceKey = ResourceKey::new(TRIG, 0, 0x2E05_46F8_4F99_CFCD);
