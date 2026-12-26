@@ -37,12 +37,6 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
       - run: cargo +stable test --locked --target ${{ matrix.target }}
       - run: cargo +stable build --locked --release --target ${{ matrix.target }}
-
-  # GitHub's macOS runners are ARM, so the build for Intel Macs is only compiled.
-  build-intel-mac:
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - run: rustup toolchain install stable --profile minimal --target x86_64-apple-darwin
-      - run: cargo +stable build --locked --release --target x86_64-apple-darwin
+      # One job for both kinds of Mac: GitHub is often short of macOS runners.
+      - if: runner.os == 'macOS'
+        run: rustup target add --toolchain stable x86_64-apple-darwin && cargo +stable build --locked --release --target x86_64-apple-darwin
